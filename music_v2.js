@@ -305,7 +305,14 @@
   document.body.insertAdjacentHTML("beforeend", drawerHTML);
 
   // --- State & Logic ---
-  const API_BASE = "https://jiosaavn-api-privatecvc2.vercel.app";
+  // Same backend as metro-music.vercel.app (saavn.dev v3 format). It's behind
+  // Vercel's bot checkpoint, so call it from the browser, not via /proxy.
+  const API_BASE = "https://lowkey-backend.vercel.app/api";
+  const best = (list) => (list && list.length ? list[list.length - 1].url : "");
+  const pick = (list, i) => (list && (list[i] || list[list.length - 1])?.url) || "";
+  const artistsOf = (song) =>
+    song.primaryArtists ||
+    (song.artists?.primary || []).map((a) => a.name).join(", ");
   let currentAudio = new Audio();
   let isPlaying = false;
   let currentQueue = [];
@@ -333,8 +340,6 @@
     drawer.classList.remove("open");
   };
 
-  // Proxy helper
-  const proxy = (url) => `/proxy?url=${encodeURIComponent(url)}`;
 
   async function search(query) {
     if (!query) return;
@@ -342,7 +347,7 @@
       '<div style="text-align:center; opacity:0.5; padding:20px;">Searching...</div>';
     try {
       const res = await fetch(
-        proxy(`${API_BASE}/search/songs?query=${encodeURIComponent(query)}`),
+        `${API_BASE}/search/songs?query=${encodeURIComponent(query)}&limit=20`,
       );
       const data = await res.json();
       currentQueue = data.data.results || [];
@@ -364,10 +369,10 @@
       .map(
         (song, index) => `
             <div class="v2-result-item" onclick="playSongAtIndex(${index})">
-                <img src="${song.image[1]?.link || "assets/thumbnails.png"}" class="v2-res-img">
+                <img src="${pick(song.image, 1) || "assets/thumbnails.png"}" class="v2-res-img">
                 <div class="v2-res-info">
                     <div class="v2-res-name">${song.name.replace(/&quot;/g, '"')}</div>
-                    <div class="v2-res-artist">${song.primaryArtists}</div>
+                    <div class="v2-res-artist">${artistsOf(song)}</div>
                 </div>
             </div>
         `,
@@ -387,20 +392,19 @@
       // Set loading state
       trackName.innerText = "Loading...";
 
-      const res = await fetch(proxy(`${API_BASE}/songs?id=${id}`));
+      const res = await fetch(`${API_BASE}/songs?ids=${id}`);
       const data = await res.json();
       const song = data.data[0];
 
       // Get highest quality link available
-      const downloadLinks = song.downloadUrl;
-      const bestLink = downloadLinks[downloadLinks.length - 1].link;
+      const bestLink = best(song.downloadUrl);
 
       currentAudio.src = bestLink;
       currentAudio.play().catch((e) => console.error("Playback failed:", e));
 
       trackName.innerText = song.name.replace(/&quot;/g, '"');
-      artistName.innerText = song.primaryArtists;
-      artImg.src = song.image[2]?.link || "assets/thumbnails.png";
+      artistName.innerText = artistsOf(song);
+      artImg.src = pick(song.image, 2) || "assets/thumbnails.png";
 
       isPlaying = true;
       updatePlayUI();

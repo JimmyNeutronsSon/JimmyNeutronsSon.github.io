@@ -106,7 +106,9 @@ const fastify = Fastify({
       .on("request", (req, res) => {
         if (needsCrossOriginIsolation(req.url || "")) {
           res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-          res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+          // credentialless (not require-corp) so third-party scripts/fonts the
+          // page uses, e.g. the socket.io CDN and Google Fonts, aren't blocked.
+          res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
         }
         handler(req, res);
       })

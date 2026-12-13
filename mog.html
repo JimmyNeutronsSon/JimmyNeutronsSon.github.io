@@ -62,6 +62,21 @@
         const statusText = document.getElementById('status-text');
         
         try {
+          statusText.innerText = "Initialising Proxy...";
+          const { ScramjetController } = $scramjetLoadController();
+          const scramjet = new ScramjetController({
+            prefix: "/scramjet/",
+            files: {
+              wasm: "/scram/scramjet.wasm.wasm",
+              all: "/scram/scramjet.all.js",
+              sync: "/scram/scramjet.sync.js",
+            },
+          });
+          
+          // Initialise scramjet (which creates its IndexedDB) before the
+          // service worker starts, so the worker never sees an empty DB.
+          await initScramjet(scramjet);
+
           statusText.innerText = "Registering Service Worker...";
           await registerSW();
           
@@ -70,45 +85,9 @@
           
           let wispUrl = (location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/wisp/";
           
-          await connection.setTransport("/libcurl/index.mjs", [
-            {
-              websocket: wispUrl,
-              wisp: wispUrl,
-              wasm: "/libcurl/libcurl.wasm",
-            },
-          ]);
+          await connection.setTransport("/libcurl/index.mjs", [{ wisp: wispUrl }]);
 
           statusText.innerText = "Loading MOG...";
-          const { ScramjetController } = $scramjetLoadController();
-          const scramjet = new ScramjetController({
-            prefix: "/scramjet/",
-            codec: "plain",
-            files: {
-              wasm: "/scram/scramjet.wasm.wasm",
-              all: "/scram/scramjet.all.js",
-              sync: "/scram/scramjet.sync.js",
-            },
-            transports: ["/baremux/index.js"],
-          });
-          
-          try {
-            await scramjet.init();
-          } catch (e) {
-            if (e.name === 'NotFoundError' || e.message.includes('object stores')) {
-              statusText.innerText = "Repairing Proxy Database...";
-              // Delete the likely corrupt/stale database
-              await new Promise((resolve) => {
-                const req = indexedDB.deleteDatabase('__scramjet');
-                req.onsuccess = resolve;
-                req.onerror = resolve;
-              });
-              // Try init again
-              await scramjet.init();
-            } else {
-              throw e;
-            }
-          }
-
           const frame = scramjet.createFrame();
           frame.frame.style.width = "100%";
           frame.frame.style.height = "100%";

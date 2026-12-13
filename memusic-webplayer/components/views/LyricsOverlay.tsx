@@ -889,7 +889,7 @@ export const LyricsOverlay: React.FC = () => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
 
     if (viewMode === "fullscreen" || viewMode === "art") {
-      controlsTimeoutRef.current = setTimeout(() => {
+      controlsTimeoutRef.current = window.setTimeout(() => {
         setShowControls(false);
       }, 3000);
     }

@@ -25,33 +25,33 @@ window.loadUrlInProxy = function (urlText) {
 
 const { ScramjetController } = $scramjetLoadController();
 
+// Note: scramjet 2.x expects `codec` to be an { encode, decode } object of
+// functions (the default is plain URI encoding). Passing a string such as
+// "plain" makes the constructor throw, so leave it unset.
 const scramjet = new ScramjetController({
   prefix: "/scramjet/",
-  codec: "plain",
   files: {
     wasm: "/scram/scramjet.wasm.wasm",
     all: "/scram/scramjet.all.js",
     sync: "/scram/scramjet.sync.js",
   },
-  transports: ["/baremux/index.js"],
 });
 
-const scramjetReady = scramjet.init();
+// init() persists the config to IndexedDB, where the service worker reads it.
+const scramjetReady = initScramjet(scramjet);
 
+// The page owns the bare-mux SharedWorker; the service worker asks this page
+// for a port to it, so the transport only needs to be set here.
 const connection = new BareMux.BareMuxConnection("/baremux/worker.js");
 
-(async () => {
-  let wispUrl = (location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/wisp/";
-  try {
-    await connection.setTransport("/libcurl/index.mjs", [{
-      websocket: wispUrl,
-      wisp: wispUrl,
-      wasm: "/libcurl/libcurl.wasm"
-    }]);
-    console.log("BareMux transport initialized to libcurl.");
-  } catch (e) {
-    console.error("Failed to set transport:", e);
-  }
+const transportReady = (async () => {
+  const wispUrl =
+    (location.protocol === "https:" ? "wss" : "ws") +
+    "://" +
+    location.host +
+    "/wisp/";
+  await connection.setTransport("/libcurl/index.mjs", [{ wisp: wispUrl }]);
+  console.log("BareMux transport initialized to libcurl.");
 })();
 
 function showLoading() {
@@ -78,8 +78,9 @@ form.addEventListener("submit", async (event) => {
   errorCode.textContent = "";
 
   try {
-    await scramjetReady;
     await registerSW();
+    await scramjetReady;
+    await transportReady;
   } catch (err) {
     error.textContent = "Failed to initialize proxy.";
     errorCode.textContent = err.toString();

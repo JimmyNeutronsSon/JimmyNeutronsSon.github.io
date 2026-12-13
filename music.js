@@ -1,6 +1,9 @@
 // Welkin Music Player Essentials
 (function () {
-  const MUSIC_API = "https://jiosaavn.rajputhemant.dev";
+  // Same backend as metro-music.vercel.app. It sits behind Vercel's bot
+  // checkpoint, so it can't go through our server-side /proxy; the browser
+  // calls it directly (it allows CORS). See musicApi() below.
+  const MUSIC_API = "https://lowkey-backend.vercel.app/api";
   let currentSongs = [];
   let currentIndex = -1;
   let repeatMode = 0; // 0: None, 1: Repeat All, 2: Repeat One
@@ -59,6 +62,45 @@
       proxyBase = "http://localhost:8080/proxy";
     }
     return `${proxyBase}?url=${encodeURIComponent(url)}`;
+  }
+
+  // The backend returns the saavn.dev v3 format. The player below was written
+  // for the older v2 format, so translate the fields it reads:
+  //   success -> status: "SUCCESS"
+  //   image[] / downloadUrl[] { url } -> also { link }
+  //   artists.primary[] -> primaryArtists: "A, B"
+  //   artist songs/albums { songs | albums } -> also { results }
+  function toLegacyShape(value) {
+    if (Array.isArray(value)) {
+      value.forEach(toLegacyShape);
+      return value;
+    }
+    if (!value || typeof value !== "object") return value;
+    if (typeof value.url === "string" && "quality" in value && !value.link) {
+      value.link = value.url;
+    }
+    for (const key of Object.keys(value)) toLegacyShape(value[key]);
+    if (
+      value.primaryArtists === undefined &&
+      Array.isArray(value.artists?.primary)
+    ) {
+      value.primaryArtists = value.artists.primary
+        .map((a) => a.name)
+        .join(", ");
+    }
+    if (!value.results && Array.isArray(value.songs) && "total" in value)
+      value.results = value.songs;
+    if (!value.results && Array.isArray(value.albums) && "total" in value)
+      value.results = value.albums;
+    return value;
+  }
+
+  async function musicApi(path) {
+    const res = await fetch(MUSIC_API + path);
+    const json = await res.json();
+    if (json && json.success !== undefined && json.status === undefined)
+      json.status = json.success ? "SUCCESS" : "FAILED";
+    return toLegacyShape(json);
   }
 
   function restoreMusicState() {
@@ -412,24 +454,14 @@
       resultsList.innerHTML =
         '<div style="text-align:center; padding: 20px; opacity: 0.5;">Loading artist…</div>';
       try {
-        const searchRes = await fetch(
-          wrapUrl(
-            `${MUSIC_API}/search/artists?query=${encodeURIComponent(name)}`,
-          ),
-        ).then((r) => r.json());
+        const searchRes = await musicApi(`/search/artists?query=${encodeURIComponent(name)}`);
         const artistId = searchRes?.data?.results?.[0]?.id;
         if (!artistId) throw new Error("Artist not found");
 
         const [infoRes, songsRes, albumsRes] = await Promise.all([
-          fetch(wrapUrl(`${MUSIC_API}/artists?id=${artistId}`)).then((r) =>
-            r.json(),
-          ),
-          fetch(wrapUrl(`${MUSIC_API}/artists/${artistId}/songs?page=1`)).then(
-            (r) => r.json(),
-          ),
-          fetch(wrapUrl(`${MUSIC_API}/artists/${artistId}/albums?page=1`)).then(
-            (r) => r.json(),
-          ),
+          musicApi(`/artists?id=${artistId}`),
+          musicApi(`/artists/${artistId}/songs?page=0`),
+          musicApi(`/artists/${artistId}/albums?page=0`),
         ]);
 
         const info = infoRes.data;
@@ -438,9 +470,7 @@
 
         // Fetch second page of albums to show more "all"
         try {
-          const albumsRes2 = await fetch(
-            wrapUrl(`${MUSIC_API}/artists/${artistId}/albums?page=2`),
-          ).then((r) => r.json());
+          const albumsRes2 = await musicApi(`/artists/${artistId}/albums?page=1`);
           if (albumsRes2?.data?.results)
             albums = [...albums, ...albumsRes2.data.results];
         } catch (e) {}
@@ -505,9 +535,7 @@
       resultsList.innerHTML =
         '<div style="text-align:center; padding: 20px; opacity: 0.5;">Loading album…</div>';
       try {
-        const res = await fetch(
-          wrapUrl(`${MUSIC_API}/albums?id=${albumId}`),
-        ).then((r) => r.json());
+        const res = await musicApi(`/albums?id=${albumId}`);
         if (res.status !== "SUCCESS") throw new Error("Album not found");
 
         const data = res.data;
@@ -613,9 +641,7 @@
     async function getAlbumCover(albumId) {
       if (_albumCovers[albumId]) return _albumCovers[albumId];
       try {
-        const res = await fetch(
-          wrapUrl(`${MUSIC_API}/albums?id=${albumId}`),
-        ).then((r) => r.json());
+        const res = await musicApi(`/albums?id=${albumId}`);
         const img =
           res?.data?.image?.[2]?.link || res?.data?.image?.[1]?.link || "";
         _albumCovers[albumId] = img;
@@ -686,21 +712,9 @@
           '<div style="text-align:center; padding: 20px; opacity: 0.5;">Searching...</div>';
         try {
           const [songsRes, albumsRes, artistsRes] = await Promise.all([
-            fetch(
-              wrapUrl(
-                `${MUSIC_API}/search/songs?query=${encodeURIComponent(query)}&limit=10`,
-              ),
-            ).then((r) => r.json()),
-            fetch(
-              wrapUrl(
-                `${MUSIC_API}/search/albums?query=${encodeURIComponent(query)}&limit=5`,
-              ),
-            ).then((r) => r.json()),
-            fetch(
-              wrapUrl(
-                `${MUSIC_API}/search/artists?query=${encodeURIComponent(query)}&limit=5`,
-              ),
-            ).then((r) => r.json()),
+            musicApi(`/search/songs?query=${encodeURIComponent(query)}&limit=10`),
+            musicApi(`/search/albums?query=${encodeURIComponent(query)}&limit=5`),
+            musicApi(`/search/artists?query=${encodeURIComponent(query)}&limit=5`),
           ]);
 
           let html = '<div style="padding: 10px;">';

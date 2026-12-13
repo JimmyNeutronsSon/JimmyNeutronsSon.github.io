@@ -34,8 +34,12 @@ const fetchWithRetry = async (
   delay = 1000,
 ): Promise<Response> => {
   try {
+    // Call the API straight from the browser, the same way metro-music does.
+    // lowkey-backend sits behind Vercel's bot checkpoint, so routing it through
+    // our server-side /proxy gets a challenge page back instead of JSON. Media
+    // URLs in the response are still sent through /proxy (traverseAndWrapUrls).
     const fullUrl = `${getApiBaseUrl()}${endpoint}`;
-    const response = await fetch(wrapUrl(fullUrl));
+    const response = await fetch(fullUrl);
     if (!response.ok && (response.status >= 500 || response.status === 429)) {
       throw new Error(`Server/Network Error: ${response.status}`);
     }
