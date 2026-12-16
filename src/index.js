@@ -10,12 +10,13 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { Server as SocketIOServer } from "socket.io";
 
-import { scramjetPath } from "@mercuryworkshop/scramjet/path";
-import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
-import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
 import ngrok from "@ngrok/ngrok";
 
 const publicPath = fileURLToPath(new URL("../", import.meta.url));
+// Committed copies, not node_modules: see vendor/README.md.
+const scramjetPath = join(publicPath, "vendor", "scram");
+const libcurlPath = join(publicPath, "vendor", "libcurl");
+const baremuxPath = join(publicPath, "vendor", "baremux");
 
 function tmdbCredentialIsBearer(token) {
   if (!token || typeof token !== "string") return false;
