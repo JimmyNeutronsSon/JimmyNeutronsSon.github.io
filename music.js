@@ -576,65 +576,80 @@
     };
 
     // --- Hardcoded Home View ---
+    // Pictures and album IDs are looked up by name when the view opens, so
+    // the lists below are plain names.
     const FEATURED_ARTISTS = [
-      {
-        name: "Bruno Mars",
-        img: "https://i.scdn.co/image/ab6761610000e5ebc3613d9f3a14f84d0ffad48a",
-      },
-      {
-        name: "The Weeknd",
-        img: "https://i.scdn.co/image/ab6761610000e5eb214f3cfcf3ef696d06179477",
-      },
-      {
-        name: "Bad Bunny",
-        img: "https://i.scdn.co/image/ab6761610000e5eb9bb6bca5311da9481ad9b663",
-      },
-      {
-        name: "Rihanna",
-        img: "https://i.scdn.co/image/ab6761610000e5eb69903ef8a5d4615ec6696d72",
-      },
-      {
-        name: "Taylor Swift",
-        img: "https://i.scdn.co/image/ab6761610000e5eb5a00969d67568593ecf2053b",
-      },
-      {
-        name: "Drake",
-        img: "https://i.scdn.co/image/ab6761610000e5eb4293385d429e41ddcb1f6940",
-      },
-      {
-        name: "Billie Eilish",
-        img: "https://i.scdn.co/image/ab6761610000e5eb20d738f725a3717e8850689b",
-      },
-      {
-        name: "Ariana Grande",
-        img: "https://i.scdn.co/image/ab6761610000e5ebcdce2ec6171340b17b6059d4",
-      },
-      {
-        name: "Kendrick Lamar",
-        img: "https://i.scdn.co/image/ab6761610000e5eb437b9e2a82505b3d93ff1022",
-      },
-      {
-        name: "Lady Gaga",
-        img: "https://i.scdn.co/image/ab6761610000e5eb730594a558509e516f499a2a",
-      },
-      {
-        name: "Kanye West",
-        img: "https://i.scdn.co/image/ab6761610000e5eb867008a971fae0f4d913f63a",
-      },
+      "Kanye West",
+      "Kid Cudi",
+      "Michael Jackson",
+      "Lil Uzi Vert",
     ];
 
     const FEATURED_ALBUMS = [
-      { id: "70806443", name: "TTPD", artist: "Taylor Swift" },
-      { id: "70977370", name: "Hit Me Hard and Soft", artist: "Billie Eilish" },
-      { id: "70643750", name: "Eternal Sunshine", artist: "Ariana Grande" },
-      { id: "70806334", name: "Cowboy Carter", artist: "Beyonce" },
-      { id: "72153229", name: "GNX", artist: "Kendrick Lamar" },
-      { id: "71988126", name: "CHROMAKOPIA", artist: "Tyler, The Creator" },
-      { id: "70335970", name: "Nadie Sabe...", artist: "Bad Bunny" },
-      { id: "72093220", name: "Short n' Sweet", artist: "Sabrina Carpenter" },
-      { id: "71893220", name: "BRAT", artist: "Charli XCX" },
-      { id: "2306373", name: "Views", artist: "Drake" },
+      { name: "My Beautiful Dark Twisted Fantasy", artist: "Kanye West" },
+      { name: "Watch the Throne", artist: "JAY-Z, Kanye West" },
+      { name: "Bully", artist: "Kanye West" },
+      { name: "Yeezus", artist: "Kanye West" },
+      { name: "The Life of Pablo", artist: "Kanye West" },
+      { name: "Graduation", artist: "Kanye West" },
+      { name: "808s & Heartbreak", artist: "Kanye West" },
+      { name: "Late Registration", artist: "Kanye West" },
     ];
+
+    const imgOf = (list) =>
+      list?.[2]?.link || list?.[1]?.link || list?.[0]?.link || "";
+    const norm = (str) =>
+      cleanHtml(str).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+
+    // name -> image, and "album|artist" -> { id, image }, kept for the session
+    const _artistImgs = {};
+    const _albumHits = {};
+
+    async function findArtistImage(name) {
+      if (name in _artistImgs) return _artistImgs[name];
+      let img = "";
+      try {
+        const res = await musicApi(`/search/artists?query=${encodeURIComponent(name)}&limit=5`);
+        const list = res?.data?.results || [];
+        const hit = list.find((a) => norm(a.name) === norm(name)) || list[0];
+        img = imgOf(hit?.image);
+      } catch {}
+      return (_artistImgs[name] = img);
+    }
+
+    async function findAlbum(al) {
+      const key = al.name + "|" + al.artist;
+      if (key in _albumHits) return _albumHits[key];
+      let hit = null;
+      try {
+        const mainArtist = al.artist.split(",").pop().trim();
+        const res = await musicApi(
+          `/search/albums?query=${encodeURIComponent(al.name + " " + mainArtist)}&limit=10`,
+        );
+        const list = res?.data?.results || [];
+        const byArtist = list.filter((x) =>
+          norm(x.primaryArtists || x.artist || "").includes(norm(mainArtist)),
+        );
+        const pool = byArtist.length ? byArtist : list;
+        hit =
+          pool.find((x) => norm(x.name) === norm(al.name)) ||
+          pool.find((x) => norm(x.name).startsWith(norm(al.name))) ||
+          pool[0] ||
+          null;
+      } catch {}
+      return (_albumHits[key] = hit ? { id: hit.id, image: imgOf(hit.image) } : null);
+    }
+
+    // Album card click: open the matched album, or fall back to a search.
+    window.openFeaturedAlbum = async (i) => {
+      const al = FEATURED_ALBUMS[i];
+      const hit = al && (await findAlbum(al));
+      if (hit) return window.openAlbumProfile(hit.id);
+      if (al) {
+        searchInput.value = al.name;
+        searchInput.dispatchEvent(new Event("input"));
+      }
+    };
 
     // Cache album covers after first fetch
     const _albumCovers = {};
@@ -660,11 +675,11 @@
         '<h3 style="margin: 0 0 14px 0; font-size: 15px; color: white; font-weight: 700;">Artists</h3>';
       html +=
         '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 16px; margin-bottom: 30px;">';
-      FEATURED_ARTISTS.forEach((a) => {
+      FEATURED_ARTISTS.forEach((name, i) => {
         html += `
-          <div class="startup-card" onclick="window.openArtistProfile('${a.name.replace(/'/g, "\\'")}')" style="cursor:pointer; text-align:center;">
-            <img src="${wrapUrl(a.img)}" style="width:72px; height:72px; border-radius:50%; object-fit:cover; box-shadow:0 4px 12px rgba(0,0,0,0.3);" crossorigin="anonymous">
-            <div style="font-size:11px; font-weight:600; margin-top:8px; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanHtml(a.name)}</div>
+          <div class="startup-card" onclick="window.openArtistProfile('${name.replace(/'/g, "\\'")}')" style="cursor:pointer; text-align:center;">
+            <div id="featured-artist-${i}" style="width:72px; height:72px; margin:0 auto; border-radius:50%; overflow:hidden; background:rgba(255,255,255,0.05); box-shadow:0 4px 12px rgba(0,0,0,0.3);"></div>
+            <div style="font-size:11px; font-weight:600; margin-top:8px; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanHtml(name)}</div>
           </div>`;
       });
       html += "</div>";
@@ -674,10 +689,10 @@
         '<h3 style="margin: 0 0 14px 0; font-size: 15px; color: white; font-weight: 700;">Albums</h3>';
       html +=
         '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 20px; margin-bottom: 30px;">';
-      FEATURED_ALBUMS.forEach((al) => {
+      FEATURED_ALBUMS.forEach((al, i) => {
         html += `
-          <div class="startup-card" onclick="window.openAlbumProfile('${al.id}')" style="cursor:pointer;">
-            <div id="album-cover-${al.id}" style="aspect-ratio:1/1; width:100%; border-radius:12px; background:rgba(255,255,255,0.05); box-shadow:0 4px 12px rgba(0,0,0,0.3); overflow:hidden; min-height: 96px;"></div>
+          <div class="startup-card" onclick="window.openFeaturedAlbum(${i})" style="cursor:pointer;">
+            <div id="featured-album-${i}" style="aspect-ratio:1/1; width:100%; border-radius:12px; background:rgba(255,255,255,0.05); box-shadow:0 4px 12px rgba(0,0,0,0.3); overflow:hidden; min-height: 96px;"></div>
             <div style="font-size:11px; font-weight:600; margin-top:8px; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanHtml(al.name)}</div>
             <div style="font-size:10px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanHtml(al.artist)}</div>
           </div>`;
@@ -687,14 +702,18 @@
       html += "</div>";
       resultsList.innerHTML = html;
 
-      // Lazy-load album covers
-      FEATURED_ALBUMS.forEach(async (al) => {
-        const cover = await getAlbumCover(al.id);
-        const el = document.getElementById(`album-cover-${al.id}`);
-        if (el && cover) {
-          el.innerHTML = `<img src="${wrapUrl(cover)}" style="width:100%; height:100%; object-fit:cover;" crossorigin="anonymous">`;
-        }
-      });
+      // Lazy-load artist pictures and album covers
+      const fill = (id, url) => {
+        const el = document.getElementById(id);
+        if (el && url)
+          el.innerHTML = `<img src="${wrapUrl(url)}" style="width:100%; height:100%; object-fit:cover;" crossorigin="anonymous">`;
+      };
+      FEATURED_ARTISTS.forEach(async (name, i) =>
+        fill(`featured-artist-${i}`, await findArtistImage(name)),
+      );
+      FEATURED_ALBUMS.forEach(async (al, i) =>
+        fill(`featured-album-${i}`, (await findAlbum(al))?.image),
+      );
     }
 
     renderStartupView();
