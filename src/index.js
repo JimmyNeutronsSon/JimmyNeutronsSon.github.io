@@ -91,7 +91,7 @@ const TMDB_IMG_SIZES = new Set([
 
 function needsCrossOriginIsolation(urlPath) {
   const path = urlPath.split("?")[0];
-  return path === "/browse.html" || path === "/mog.html";
+  return path === "/browse.html" || path === "/mog.html" || path === "/embed.html";
 }
 
 logging.set_level(logging.NONE);
@@ -344,11 +344,15 @@ async function loadVisitCounts() {
     (rows || []).forEach((r) => {
       if (r.day) visitCounts[r.day] = r.count || 0;
     });
-    console.log(`   ✅ Visit counts: loaded ${Object.keys(visitCounts).length} days`);
+    console.log(
+      `   ✅ Visit counts: loaded ${Object.keys(visitCounts).length} days`,
+    );
   } catch (e) {
     if (e.message.includes("42P01") || e.message.includes("does not exist")) {
       console.log("   ⚠️  visit_counts table not found — create it with:");
-      console.log("      CREATE TABLE visit_counts (day text PRIMARY KEY, count integer NOT NULL DEFAULT 0);");
+      console.log(
+        "      CREATE TABLE visit_counts (day text PRIMARY KEY, count integer NOT NULL DEFAULT 0);",
+      );
     } else {
       console.error("   ❌ Visit counts: FAILED —", e.message);
     }
@@ -369,7 +373,10 @@ async function bumpVisitCount() {
         method: "POST",
         prefer: "resolution=merge-duplicates,return=minimal",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ day: todayKey(), count: visitCounts[todayKey()] }),
+        body: JSON.stringify({
+          day: todayKey(),
+          count: visitCounts[todayKey()],
+        }),
       });
     } catch (e) {
       console.error("visit: save failed:", e.message);
@@ -411,12 +418,16 @@ const NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 fastify.post("/api/nim", async (request, reply) => {
   try {
     const nimKey = process.env.NVIDIA_API_KEY?.trim();
-    if (!nimKey) return reply.code(503).send({ error: "NVIDIA_API_KEY is not set in .env" });
+    if (!nimKey)
+      return reply
+        .code(503)
+        .send({ error: "NVIDIA_API_KEY is not set in .env" });
     const userApiKey = request.headers.authorization;
     const apiKey = userApiKey || `Bearer ${nimKey}`;
 
     // Build a clean body — force stream:false so we get a normal JSON response
-    const { model, messages, max_tokens, temperature, system } = request.body || {};
+    const { model, messages, max_tokens, temperature, system } =
+      request.body || {};
     const nimBody = {
       model: model || "meta/llama-4-maverick-17b-128e-instruct",
       messages: messages || [],
@@ -424,20 +435,28 @@ fastify.post("/api/nim", async (request, reply) => {
       temperature: temperature ?? 0.7,
       stream: false,
     };
-    if (system) nimBody.messages = [{ role: "system", content: system }, ...nimBody.messages];
+    if (system)
+      nimBody.messages = [
+        { role: "system", content: system },
+        ...nimBody.messages,
+      ];
 
     const res = await fetch(NVIDIA_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": apiKey,
+        Authorization: apiKey,
       },
       body: JSON.stringify(nimBody),
     });
 
     const text = await res.text();
     let data;
-    try { data = JSON.parse(text); } catch { data = { error: text }; }
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: text };
+    }
 
     return reply
       .code(res.ok ? 200 : res.status)
@@ -453,7 +472,10 @@ fastify.post("/api/gemini", async (request, reply) => {
   try {
     const { model, key, contents } = request.body;
     const apiKey = process.env.GEMINI_API_KEY?.trim() || key;
-    if (!apiKey) return reply.code(503).send({ error: "GEMINI_API_KEY is not set on the server." });
+    if (!apiKey)
+      return reply
+        .code(503)
+        .send({ error: "GEMINI_API_KEY is not set on the server." });
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const res = await fetch(url, {
       method: "POST",
@@ -473,13 +495,18 @@ fastify.post("/api/ai", async (request, reply) => {
   try {
     const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY?.trim();
     if (!ANTHROPIC_API_KEY) {
-      return reply.code(503).send({ ok: false, error: "ANTHROPIC_API_KEY is not set on the server." });
+      return reply.code(503).send({
+        ok: false,
+        error: "ANTHROPIC_API_KEY is not set on the server.",
+      });
     }
 
     const { model, messages, max_tokens, system } = request.body || {};
 
     if (!model || !messages) {
-      return reply.code(400).send({ ok: false, error: "Missing required fields: model, messages" });
+      return reply
+        .code(400)
+        .send({ ok: false, error: "Missing required fields: model, messages" });
     }
 
     const body = { model, messages, max_tokens: max_tokens || 1024 };
@@ -559,7 +586,7 @@ if (USE_SUPABASE) {
 } else {
   console.log(
     "chat: SUPABASE_URL / SUPABASE_KEY not set — using local JSON files.\n" +
-    "      Data will be lost on Render redeploy. Set the env vars to persist.",
+      "      Data will be lost on Render redeploy. Set the env vars to persist.",
   );
 }
 
@@ -609,7 +636,9 @@ const dmHistory = readJsonFile(DM_FILE, {});
 async function loadFromSupabase() {
   if (!USE_SUPABASE) {
     console.log("⚠️  Supabase not configured — using local JSON files only.");
-    console.log("   Set SUPABASE_URL + SUPABASE_KEY env vars to persist data.\n");
+    console.log(
+      "   Set SUPABASE_URL + SUPABASE_KEY env vars to persist data.\n",
+    );
     return;
   }
 
@@ -641,7 +670,9 @@ async function loadFromSupabase() {
       }
 
       msgCount = chatHistory.length;
-      console.log(`   ✅ Messages:  ${msgCount} loaded (Chronological: Oldest -> Newest)`);
+      console.log(
+        `   ✅ Messages:  ${msgCount} loaded (Chronological: Oldest -> Newest)`,
+      );
     } catch (e) {
       console.error(`   ❌ Messages:  FAILED — ${e.message}`);
     }
@@ -651,11 +682,15 @@ async function loadFromSupabase() {
     try {
       const userRows = await sbFetch("chat_users?select=username,data");
       Object.keys(users).forEach((k) => delete users[k]);
-      (userRows || []).forEach((r) => { if (r.username && r.data) users[r.username] = r.data; });
+      (userRows || []).forEach((r) => {
+        if (r.username && r.data) users[r.username] = r.data;
+      });
       userCount = Object.keys(users).length;
       console.log(`   ✅ Users:     ${userCount} loaded`);
       if (userCount > 0) {
-        console.log(`              [${Object.keys(users).slice(0, 8).join(", ")}${userCount > 8 ? "…" : ""}]`);
+        console.log(
+          `              [${Object.keys(users).slice(0, 8).join(", ")}${userCount > 8 ? "…" : ""}]`,
+        );
       }
     } catch (e) {
       console.error(`   ❌ Users:     FAILED — ${e.message}`);
@@ -666,7 +701,9 @@ async function loadFromSupabase() {
     try {
       const dmRows = await sbFetch("chat_dms?select=pair_key,messages");
       Object.keys(dmHistory).forEach((k) => delete dmHistory[k]);
-      (dmRows || []).forEach((r) => { if (r.pair_key) dmHistory[r.pair_key] = r.messages || []; });
+      (dmRows || []).forEach((r) => {
+        if (r.pair_key) dmHistory[r.pair_key] = r.messages || [];
+      });
       dmCount = Object.keys(dmHistory).length;
       console.log(`   ✅ DM threads:${dmCount} loaded`);
     } catch (e) {
@@ -679,13 +716,17 @@ async function loadFromSupabase() {
       const gcRows = await sbFetch("chat_gcs?select=id,data");
       if (typeof groupChatsData !== "undefined") {
         Object.keys(groupChatsData).forEach((k) => delete groupChatsData[k]);
-        (gcRows || []).forEach((r) => { if (r.id && r.data) groupChatsData[r.id] = r.data; });
+        (gcRows || []).forEach((r) => {
+          if (r.id && r.data) groupChatsData[r.id] = r.data;
+        });
         gcCount = Object.keys(groupChatsData).length;
       }
       console.log(`   ✅ Group chats:${gcCount} loaded`);
     } catch (e) {
       if (e.message.includes("42P01") || e.message.includes("does not exist")) {
-        console.log(`   ⚠️  Group chats: table not created yet (run SQL to create chat_gcs)`);
+        console.log(
+          `   ⚠️  Group chats: table not created yet (run SQL to create chat_gcs)`,
+        );
       } else {
         console.error(`   ❌ Group chats:FAILED — ${e.message}`);
       }
@@ -695,9 +736,10 @@ async function loadFromSupabase() {
     await loadVisitCounts();
 
     console.log("━".repeat(60));
-    console.log(`✅ Supabase ready — ${msgCount} msgs, ${userCount} users, ${dmCount} DMs, ${gcCount} groups`);
+    console.log(
+      `✅ Supabase ready — ${msgCount} msgs, ${userCount} users, ${dmCount} DMs, ${gcCount} groups`,
+    );
     console.log("━".repeat(60) + "\n");
-
   } catch (e) {
     console.error("━".repeat(60));
     console.error("❌ Supabase load FAILED — falling back to local JSON files");
@@ -729,7 +771,7 @@ function saveHistory() {
   _saveHistoryTimer = setTimeout(async () => {
     try {
       await writeFile(CHAT_FILE, JSON.stringify(chatHistory), "utf8");
-    } catch { }
+    } catch {}
   }, 2000);
 }
 
@@ -745,7 +787,7 @@ async function saveUsers() {
   // Local file
   try {
     await writeFile(USERS_FILE, JSON.stringify(users), "utf8");
-  } catch { }
+  } catch {}
   if (!USE_SUPABASE) return;
   // Upsert all dirty users — we just upsert everything; it's a small table
   try {
@@ -776,7 +818,7 @@ function saveDMs(key) {
   _dmTimers[key] = setTimeout(async () => {
     try {
       await writeFile(DM_FILE, JSON.stringify(dmHistory), "utf8");
-    } catch { }
+    } catch {}
     if (!USE_SUPABASE) return;
     try {
       await sbFetch("chat_dms", {
@@ -1179,7 +1221,7 @@ function initSocketIO() {
       if (!socket.chatName) return;
       const ch =
         typeof channel === "string" &&
-          ["general", "unblocked-links"].includes(channel)
+        ["general", "unblocked-links"].includes(channel)
           ? channel
           : "general";
       let cleanText = null;
@@ -1566,7 +1608,7 @@ function saveGroupChats() {
     }
     try {
       await writeFile(GC_FILE, JSON.stringify(groupChatsData), "utf8");
-    } catch { }
+    } catch {}
   }, 2000);
 }
 async function startServer() {

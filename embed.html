@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notes</title>
+    <script src="/scram/scramjet.all.js"></script>
+    <script src="/baremux/index.js"></script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+      iframe { border: 0; width: 100%; height: 100%; display: block; }
+      #msg { font: 14px system-ui, sans-serif; color: #555; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="msg">Loading…</div>
+    <script src="register-sw.js"></script>
+    <script>
+      // Minimal proxy view for embedding (used by the bookmarklet's browser).
+      // Load: /embed.html?url=<encoded url>
+      // Parent can postMessage {welkin: "go", url} | {welkin: "back"|"forward"|"reload"}.
+      // Posts back {welkin: "loaded", url, title} after each page load.
+      "use strict";
+      const msg = document.getElementById("msg");
+      const { ScramjetController } = $scramjetLoadController();
+      const scramjet = new ScramjetController({
+        prefix: "/scramjet/",
+        files: {
+          wasm: "/scram/scramjet.wasm.wasm",
+          all: "/scram/scramjet.all.js",
+          sync: "/scram/scramjet.sync.js",
+        },
+      });
+      const connection = new BareMux.BareMuxConnection("/baremux/worker.js");
+
+      const ready = (async () => {
+        await registerSW();
+        await initScramjet(scramjet);
+        const wispUrl =
+          (location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/wisp/";
+        await connection.setTransport("/libcurl/index.mjs", [{ wisp: wispUrl }]);
+      })();
+
+      let frame = null;
+      const tell = (data) => parent !== window && parent.postMessage({ welkin: "loaded", ...data }, "*");
+
+      async function go(url) {
+        try {
+          await ready;
+        } catch (err) {
+          msg.textContent = "Proxy failed to start: " + err;
+          parent.postMessage({ welkin: "error", message: String(err) }, "*");
+          return;
+        }
+        if (!frame) {
+          frame = scramjet.createFrame();
+          document.body.appendChild(frame.frame);
+          msg.remove();
+          frame.frame.addEventListener("load", () => {
+            let url = "", title = "";
+            try {
+              url = scramjet.decodeUrl(frame.frame.contentWindow.location.href) || "";
+              title = frame.frame.contentWindow.document.title || "";
+            } catch {}
+            tell({ url, title });
+          });
+        }
+        frame.go(url);
+      }
+
+      window.addEventListener("message", (e) => {
+        const d = e.data;
+        if (!d || typeof d !== "object" || !d.welkin) return;
+        if (d.welkin === "go" && d.url) go(d.url);
+        else if (frame && d.welkin === "back") frame.back();
+        else if (frame && d.welkin === "forward") frame.forward();
+        else if (frame && d.welkin === "reload") frame.reload();
+      });
+
+      const start = new URLSearchParams(location.search).get("url");
+      if (start) go(start);
+      else ready.then(() => (msg.textContent = "Ready."), (e) => (msg.textContent = "Proxy failed to start: " + e));
+    </script>
+  </body>
+</html>

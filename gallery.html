@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script src="cloak.js"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welkin Image Gallery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --azure: #1e6cc7;
+        --cerulean: #3a8fe0;
+        --daylight: #6cb4f0;
+        --cumulus: #f7faff;
+        --cirrus: #e8eff8;
+        --mist: #b8cbe4;
+        --nimbus: #8fa4c2;
+        --abyss: #0b1e3d;
+        --twilight: #163a6b;
+        --glass-border: rgba(108, 180, 240, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "DM Sans", sans-serif;
+        background:
+          radial-gradient(
+            1200px 600px at 80% -10%,
+            #163a6b 0%,
+            transparent 60%
+          ),
+          radial-gradient(900px 500px at 10% 110%, #1e6cc7 0%, transparent 55%),
+          var(--abyss);
+        color: var(--cumulus);
+        min-height: 100vh;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 24px;
+        background: rgba(8, 20, 52, 0.75);
+        backdrop-filter: blur(20px) saturate(1.3);
+        -webkit-backdrop-filter: blur(20px) saturate(1.3);
+        border-bottom: 1px solid var(--glass-border);
+        flex-wrap: wrap;
+      }
+
+      .logo {
+        width: 38px;
+        height: 38px;
+        background: linear-gradient(180deg, #0a2d6e, #1e6cc7, #6cb4f0);
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+        box-shadow: 0 2px 12px rgba(30, 108, 199, 0.4);
+      }
+
+      h1 {
+        font-family: "Outfit", sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        margin-right: auto;
+      }
+
+      #count-pill {
+        font-size: 12px;
+        color: var(--daylight);
+        background: rgba(58, 143, 224, 0.12);
+        border: 1px solid rgba(58, 143, 224, 0.25);
+        border-radius: 20px;
+        padding: 4px 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      #search {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--glass-border);
+        border-radius: 10px;
+        padding: 8px 14px;
+        color: var(--cumulus);
+        font-family: "DM Sans", sans-serif;
+        font-size: 14px;
+        outline: none;
+        min-width: 200px;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+
+      #search::placeholder {
+        color: var(--nimbus);
+      }
+
+      #search:focus {
+        border-color: rgba(58, 143, 224, 0.5);
+        box-shadow: 0 0 0 3px rgba(58, 143, 224, 0.12);
+      }
+
+      #status {
+        text-align: center;
+        padding: 60px 20px;
+        font-size: 15px;
+        color: var(--nimbus);
+      }
+
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+        padding: 24px;
+        align-items: start;
+      }
+
+      .card {
+        background: rgba(10, 28, 68, 0.6);
+        border: 1px solid var(--glass-border);
+        border-radius: 14px;
+        overflow: hidden;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        transition:
+          transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
+          box-shadow 0.2s,
+          border-color 0.2s;
+        animation: cardIn 0.4s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+      }
+
+      .card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(108, 180, 240, 0.3);
+        box-shadow:
+          0 8px 32px rgba(10, 45, 110, 0.4),
+          0 0 20px rgba(58, 143, 224, 0.15);
+      }
+
+      @keyframes cardIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.97);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .card-img-wrap {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        background: rgba(255, 255, 255, 0.03);
+        cursor: zoom-in;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.3s ease;
+      }
+
+      .card:hover .card-img {
+        transform: scale(1.05);
+      }
+
+      .card-info {
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #1e6cc7, #6cb4f0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Outfit", sans-serif;
+        font-weight: 700;
+        font-size: 10px;
+        flex-shrink: 0;
+      }
+
+      .card-who {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .card-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--cumulus);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .card-meta {
+        font-size: 11px;
+        color: var(--nimbus);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+
+      .chan {
+        color: var(--daylight);
+        background: rgba(58, 143, 224, 0.15);
+        padding: 1px 7px;
+        border-radius: 8px;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      /* Lightbox */
+      #lightbox {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.88);
+        z-index: 500;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        padding: 24px;
+      }
+
+      #lightbox.open {
+        display: flex;
+      }
+
+      #lightbox img {
+        max-width: 92vw;
+        max-height: 80vh;
+        border-radius: 10px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      }
+
+      #lb-info {
+        margin-top: 14px;
+        font-size: 13px;
+        color: var(--mist);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      #lb-info .chan {
+        font-size: 11px;
+      }
+
+      #lb-close {
+        position: fixed;
+        top: 18px;
+        right: 24px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--glass-border);
+        color: var(--cumulus);
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        font-size: 20px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+      }
+
+      #lb-close:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      #lb-prev,
+      #lb-next {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--glass-border);
+        color: var(--cumulus);
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        font-size: 20px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+        z-index: 501;
+      }
+
+      #lb-prev {
+        left: 20px;
+      }
+      #lb-next {
+        right: 20px;
+      }
+
+      #lb-prev:hover,
+      #lb-next:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      #sentinel {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 26px 20px 40px;
+        color: var(--nimbus);
+        font-size: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .spinner {
+        width: 24px;
+        height: 24px;
+        border: 3px solid rgba(108, 180, 240, 0.18);
+        border-top-color: var(--daylight);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      #retry-btn {
+        background: rgba(58, 143, 224, 0.15);
+        border: 1px solid rgba(58, 143, 224, 0.4);
+        color: var(--daylight);
+        padding: 6px 16px;
+        border-radius: 9px;
+        font-family: "DM Sans", sans-serif;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (max-width: 640px) {
+        #grid {
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+          gap: 10px;
+          padding: 16px;
+        }
+        #lb-prev {
+          left: 8px;
+        }
+        #lb-next {
+          right: 8px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="logo">🖼️</div>
+      <h1>Welkin Gallery</h1>
+      <span id="count-pill">Loading…</span>
+      <input
+        id="search"
+        type="text"
+        placeholder="Search by name…"
+        autocomplete="off"
+      />
+    </header>
+
+    <div id="status">Loading images from Supabase…</div>
+    <div id="grid"></div>
+    <div id="sentinel"></div>
+
+    <div id="lightbox">
+      <button id="lb-close" title="Close">×</button>
+      <button id="lb-prev" title="Previous">‹</button>
+      <button id="lb-next" title="Next">›</button>
+      <img id="lb-img" src="" alt="" />
+      <div id="lb-info"></div>
+    </div>
+
+    <script>
+      const SUPABASE_URL = "https://mtusdkooiuoocyffsznx.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_aZLCMbfcnHgOl8vRMolVMQ_AwzgwFTz";
+
+      const grid = document.getElementById("grid");
+      const status = document.getElementById("status");
+      const countPill = document.getElementById("count-pill");
+      const searchInput = document.getElementById("search");
+      const lightbox = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lb-img");
+      const lbInfo = document.getElementById("lb-info");
+
+      let allImages = [];
+      let filtered = [];
+
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+
+      const fmtTime = (ts) => {
+        if (!ts) return "";
+        const d = new Date(ts);
+        const now = new Date();
+        const sameDay = d.toDateString() === now.toDateString();
+        const time = d.toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        return sameDay
+          ? time
+          : d.toLocaleDateString([], { month: "short", day: "numeric" }) +
+              " · " +
+              time;
+      };
+
+      // Supabase's jsonb filter scan is slow and 500s on big single
+      // requests (statement timeout), so the gallery streams results in
+      // small keyset pages keyed on the primary key (id), loading the
+      // next page only when the user scrolls near the bottom.
+      const PAGE = 30;
+      const LEAN_SELECT =
+        "id,data->>name,data->>ts,data->>channel,data->>image";
+
+      let cursor = null;
+      let loading = false;
+      let done = false;
+
+      async function fetchPage(nextCursor) {
+        const p = new URLSearchParams({
+          select: LEAN_SELECT,
+          "data->image": "not.is.null",
+          order: "id.desc",
+          limit: String(PAGE),
+        });
+        if (nextCursor) p.set("id", "lt." + nextCursor);
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/chat_messages?${p}`, {
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+        });
+        if (!res.ok) throw new Error("Supabase responded " + res.status);
+        return res.json();
+      }
+
+      async function fetchPageWithRetry(nextCursor, attempt = 0) {
+        try {
+          return await fetchPage(nextCursor);
+        } catch (e) {
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+            return fetchPageWithRetry(nextCursor, attempt + 1);
+          }
+          throw e;
+        }
+      }
+
+      async function loadMore() {
+        if (loading || done) return;
+        loading = true;
+        const wasEmpty = allImages.length === 0;
+        sentinel.hidden = false;
+        sentinel.innerHTML =
+          '<span class="spinner"></span><span>Loading images…</span>';
+        let ok = false;
+        try {
+          const rows = await fetchPageWithRetry(cursor);
+          if (!rows || !rows.length) {
+            done = true;
+            sentinel.hidden = true;
+            if (wasEmpty) {
+              status.style.display = "block";
+              status.textContent = "No images found in the chat database yet.";
+              countPill.textContent = "0 images";
+            }
+            return;
+          }
+          ok = true;
+          allImages.push(
+            ...rows
+              .filter((r) => r.image)
+              .map((r) => ({
+                name: r.name,
+                ts: r.ts != null ? Number(r.ts) : null,
+                channel: r.channel || "general",
+                image: r.image,
+              })),
+          );
+          cursor = rows[rows.length - 1].id;
+          render();
+          if (rows.length < PAGE) {
+            done = true;
+            sentinel.hidden = true;
+          }
+          if (allImages.length) status.style.display = "none";
+        } catch (e) {
+          sentinel.innerHTML =
+            "Couldn't load more (" +
+            e.message +
+            '). <button id="retry-btn">Retry</button>';
+          sentinel.querySelector("#retry-btn").onclick = loadMore;
+        } finally {
+          loading = false;
+          if (ok && sentinelVisible && !done) loadMore();
+        }
+      }
+
+      function render() {
+        const q = searchInput.value.trim().toLowerCase();
+        filtered = q
+          ? allImages.filter((img) =>
+              (img.name || "").toLowerCase().includes(q),
+            )
+          : allImages;
+        countPill.textContent = `${filtered.length} image${filtered.length === 1 ? "" : "s"}`;
+        grid.innerHTML = filtered
+          .map(
+            (img, i) => `
+          <div class="card" style="animation-delay:${Math.min(i * 25, 500)}ms">
+            <div class="card-img-wrap" onclick="openLb(${i})">
+              <img class="card-img" loading="lazy" src="${img.image}" alt="${esc(img.name)}'s image" />
+            </div>
+            <div class="card-info">
+              <div class="avatar">${esc((img.name || "?").slice(0, 1).toUpperCase())}</div>
+              <div class="card-who">
+                <div class="card-name">${esc(img.name)}</div>
+                <div class="card-meta"><span class="chan">#${esc(img.channel)}</span>${fmtTime(img.ts)}</div>
+              </div>
+            </div>
+          </div>`,
+          )
+          .join("");
+        if (!filtered.length) {
+          grid.innerHTML = "";
+          status.style.display = "block";
+          status.textContent = q
+            ? 'No images match "' + q + '".'
+            : "No images found in the chat database yet.";
+        }
+      }
+
+      let lbIndex = 0;
+      function openLb(i) {
+        lbIndex = filtered.indexOf(filtered[i]);
+        const arr = filtered;
+        function show() {
+          const img = arr[lbIndex];
+          lbImg.src = img.image;
+          lbInfo.innerHTML = `<span>${esc(img.name)}</span><span class="chan">#${esc(img.channel)}</span><span>${fmtTime(img.ts)}</span><span>${lbIndex + 1} / ${arr.length}</span>`;
+        }
+        window._lbShow = show;
+        show();
+        lightbox.classList.add("open");
+      }
+      document.getElementById("lb-close").onclick = () =>
+        lightbox.classList.remove("open");
+      document.getElementById("lb-prev").onclick = () => {
+        lbIndex = (lbIndex - 1 + filtered.length) % filtered.length;
+        window._lbShow();
+      };
+      document.getElementById("lb-next").onclick = () => {
+        lbIndex = (lbIndex + 1) % filtered.length;
+        window._lbShow();
+      };
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) lightbox.classList.remove("open");
+      });
+      document.addEventListener("keydown", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        if (e.key === "Escape") lightbox.classList.remove("open");
+        if (e.key === "ArrowLeft") document.getElementById("lb-prev").click();
+        if (e.key === "ArrowRight") document.getElementById("lb-next").click();
+      });
+
+      let debounce;
+      searchInput.addEventListener("input", () => {
+        clearTimeout(debounce);
+        debounce = setTimeout(render, 150);
+      });
+
+      const sentinel = document.getElementById("sentinel");
+      let sentinelVisible = false;
+      new IntersectionObserver(
+        (entries) => {
+          sentinelVisible = entries[0].isIntersecting;
+          if (sentinelVisible) loadMore();
+        },
+        { rootMargin: "900px" },
+      ).observe(sentinel);
+
+      loadMore();
+    </script>
+  </body>
+</html>
